@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>CineGlow • Premium Movie Search</title>
+  <!-- Google Fonts: Bebas Neue + Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+  <!-- Tailwind via CDN + custom layer -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Basic configuration for custom colors & fonts -->
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #070707;
+      color: #ffffff;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-bebas {
+      font-family: 'Bebas Neue', cursive;
+      letter-spacing: 1.5px;
+    }
+    .glass-card {
+      background: rgba(17, 17, 17, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 35px rgba(0,0,0,0.7);
+    }
+    .glow-red {
+      box-shadow: 0 0 18px rgba(229, 9, 20, 0.6);
+    }
+    .glow-purple {
+      box-shadow: 0 0 20px rgba(139, 92, 246, 0.7);
+    }
+    .trending-badge {
+      background: linear-gradient(135deg, #e50914, #b91c1c);
+      box-shadow: 0 4px 15px rgba(229,9,20,0.7);
+    }
+    .scrollbar-hide::-webkit-scrollbar {
+      display: none;
+    }
+    .scrollbar-hide {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .shimmer {
+      background: linear-gradient(90deg, #1a1a1a 25%, #2a2a2a 50%, #1a1a1a 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .fade-in {
+      animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hero-transition {
+      transition: opacity 1.2s ease-in-out, transform 1.2s ease-in-out;
+    }
+    /* mobile bottom nav active glow */
+    .nav-active {
+      color: #e50914;
+      text-shadow: 0 0 15px #e50914;
+    }
+
+    #heroBackdrop, #heroTitle, #heroGenres, #heroOverview {
+      transition: opacity 0.5s ease-in-out;
+    }
+    .suggestion-item:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .movie-poster-fallback {
+  background: linear-gradient(135deg, #1a1a1a, #2a2a2a);
+  position: relative;
+}
+.movie-poster-fallback::after {
+  content: '🎬 No Poster';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #666;
+  font-size: 14px;
+  text-align: center;
+}
+  </style>
+</head>
+<body class="bg-[#070707] text-white pb-24 md:pb-10 relative">
+
+  <!-- Main container -->
+  <div id="app" class="max-w-7xl mx-auto px-4 md:px-6 pt-6 relative z-10">
+
+    <!-- Hero cinematic banner -->
+    <section id="heroSection" class="relative w-full h-[75vh] md:h-[85vh] rounded-3xl overflow-hidden mb-10 shadow-2xl border border-white/5 transition-all">
+      <div id="heroBackdrop" class="absolute inset-0 bg-cover bg-center hero-transition z-0"></div>
+      <div class="absolute inset-0 bg-gradient-to-t from-[#070707] via-black/70 to-transparent z-10"></div>
+      <div class="absolute bottom-8 left-6 md:left-10 z-20 max-w-2xl transition-all duration-700" id="heroContent">
+        <h1 id="heroTitle" class="font-bebas text-5xl md:text-7xl tracking-wide drop-shadow-2xl leading-none">Inception</h1>
+        <div class="flex items-center gap-3 mt-3 flex-wrap">
+          <span class="bg-red-600/90 px-3 py-1 rounded-full text-sm font-semibold backdrop-blur-sm">⭐ 8.8</span>
+          <span id="heroGenres" class="text-gray-300 text-sm">Action, Sci-Fi</span>
+        </div>
+        <p id="heroOverview" class="text-gray-200 text-sm md:text-base mt-4 line-clamp-3 max-w-xl">A thief who steals corporate secrets through dream-sharing technology...</p>
+        <div class="flex gap-4 mt-6">
+          <button id="watchTrailerHeroBtn" class="bg-[#e50914] hover:bg-red-700 px-6 py-3 rounded-full font-semibold flex items-center gap-2 transition glow-red text-sm md:text-base">▶ Watch Trailer</button>
+          <button id="addWatchlistHeroBtn" class="glass-card px-6 py-3 rounded-full font-medium flex items-center gap-2 hover:bg-white/10 transition text-sm md:text-base">📋 Add to Watchlist</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating search bar -->
+    <div class="relative -mt-16 z-30 mb-10 flex justify-center">
+      <div class="glass-card w-full max-w-2xl rounded-2xl p-1 flex items-center backdrop-blur-xl">
+        <input type="text" id="searchInput" placeholder="Search movies..." autocomplete="off"
+          class="w-full bg-transparent px-5 py-4 text-white placeholder-gray-400 outline-none text-base">
+        <button id="searchButton" class="bg-[#e50914] hover:bg-red-700 p-3 rounded-xl m-1 transition">🔍</button>
+      </div>
+      <div id="searchSuggestions" class="absolute top-20 left-0 right-0 mx-auto w-full max-w-2xl glass-card rounded-2xl p-2 hidden z-50 max-h-72 overflow-y-auto"></div>
+    </div>
+
+    <!-- Trending movies carousel -->
+    <section class="mb-12">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="font-bebas text-3xl md:text-4xl tracking-wider flex items-center gap-2">🔥 Trending Now</h2>
+      </div>
+      <div id="trendingCarousel" class="flex gap-5 overflow-x-auto scrollbar-hide snap-x snap-mandatory py-4 px-1">
+        <!-- injected via js -->
+      </div>
+    </section>
+
+    <!-- Popular / Top Rated / Watchlist tabs -->
+    <div class="flex gap-6 mb-6 border-b border-white/10 pb-3 overflow-x-auto">
+      <button class="tab-btn text-sm md:text-base font-semibold text-[#e50914] border-b-2 border-[#e50914] pb-2" data-section="popular">🍿 Popular</button>
+      <button class="tab-btn text-sm md:text-base font-semibold text-gray-400 hover:text-white pb-2" data-section="toprated">⭐ Top Rated</button>
+      <button class="tab-btn text-sm md:text-base font-semibold text-gray-400 hover:text-white pb-2" data-section="watchlist">📋 My Watchlist</button>
+    </div>
+
+    <!-- Movie grid container -->
+    <div id="movieGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 md:gap-6 transition-all duration-500">
+      <!-- cards dynamically rendered -->
+    </div>
+
+    <!-- Loading skeletons -->
+    <div id="loadingSkeleton" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5 md:gap-6 hidden">
+      <!-- repeat shimmer cards -->
+    </div>
+  </div>
+
+  <!-- Movie Detail Modal -->
+  <div id="movieModal" class="fixed inset-0 z-50 bg-black/90 backdrop-blur-md hidden flex items-center justify-center p-4 transition-all">
+    <div class="glass-card max-w-4xl w-full max-h-[90vh] overflow-y-auto rounded-3xl relative text-white">
+      <span id="closeModalBtn" class="absolute top-4 right-4 text-3xl cursor-pointer hover:text-red-500 z-20">✕</span>
+      <div id="modalContent" class="p-6"></div>
+    </div>
+  </div>
+
+  <!-- Trailer Modal -->
+  <div id="trailerModal" class="fixed inset-0 z-[60] bg-black/95 backdrop-blur-lg hidden flex items-center justify-center p-4">
+    <div class="relative w-full max-w-4xl aspect-video bg-black rounded-2xl overflow-hidden">
+      <span id="closeTrailerBtn" class="absolute top-3 right-3 text-3xl z-10 cursor-pointer hover:text-red-500">✕</span>
+      <iframe id="youtubeFrame" class="w-full h-full" src="" frameborder="0" allowfullscreen></iframe>
+    </div>
+  </div>
+
+  <!-- Mobile bottom navigation -->
+  <nav class="fixed bottom-4 left-4 right-4 z-40 glass-card backdrop-blur-2xl rounded-3xl px-6 py-3 flex justify-around items-center md:hidden border border-white/10">
+    <button class="mobile-nav-btn flex flex-col items-center text-[#e50914] nav-active" data-target="home">
+      <span class="text-xl">🏠</span><span class="text-[10px]">Home</span>
+    </button>
+    <button class="mobile-nav-btn flex flex-col items-center text-gray-400" data-target="search">
+      <span class="text-xl">🔍</span><span class="text-[10px]">Search</span>
+    </button>
+    <button class="mobile-nav-btn flex flex-col items-center text-gray-400" data-target="trending">
+      <span class="text-xl">🔥</span><span class="text-[10px]">Trending</span>
+    </button>
+    <button class="mobile-nav-btn flex flex-col items-center text-gray-400" data-target="watchlist">
+      <span class="text-xl">📋</span><span class="text-[10px]">Watchlist</span>
+    </button>
+  </nav>
+
+  <script>
+    (function() {
+      // OMDb API Config
+      const API_KEY = 'ef6a382c';
+      const BASE_URL = 'https://www.omdbapi.com/';
+
+      // State
+      let watchlist = JSON.parse(localStorage.getItem('cineglow_watchlist')) || [];
+      let searchHistory = JSON.parse(localStorage.getItem('cineglow_search')) || [];
+      let currentHeroIndex = 0;
+      let trendingMovies = [];
+      let heroInterval;
+      let currentSection = 'popular';
+      let currentGridMovies = [];
+
+      // DOM elements
+      const heroBackdrop = document.getElementById('heroBackdrop');
+      const heroTitle = document.getElementById('heroTitle');
+      const heroGenres = document.getElementById('heroGenres');
+      const heroOverview = document.getElementById('heroOverview');
+      const trendingCarousel = document.getElementById('trendingCarousel');
+      const movieGrid = document.getElementById('movieGrid');
+      const loadingSkeleton = document.getElementById('loadingSkeleton');
+      const searchInput = document.getElementById('searchInput');
+      const searchSuggestions = document.getElementById('searchSuggestions');
+      const movieModal = document.getElementById('movieModal');
+      const modalContent = document.getElementById('modalContent');
+      const trailerModal = document.getElementById('trailerModal');
+      const youtubeFrame = document.getElementById('youtubeFrame');
+
+      // Helper: Convert HTTP to HTTPS for posters (fixes mixed content blocking)
+      function getSecurePoster(url) {
+        if (!url || url === 'N/A') return null;
+        return url.replace(/^http:\/\//i, 'https://');
+      }
+
+      // Helper: Fetch with error handling
+      async function fetchFromOMDB(query) {
+        try {
+          const res = await fetch(`${BASE_URL}?apikey=${API_KEY}&${query}`);
+          if (!res.ok) throw new Error('API error');
+          const data = await res.json();
+          if (data.Error) throw new Error(data.Error);
+          
+          // Convert any poster URLs to HTTPS
+          if (data.Poster) data.Poster = getSecurePoster(data.Poster) || data.Poster;
+          if (data.Search) {
+            data.Search = data.Search.map(m => {
+              if (m.Poster) m.Poster = getSecurePoster(m.Poster) || m.Poster;
+              return m;
+            });
+          }
+          
+          return data;
+        } catch (error) {
+          console.error('OMDB Error:', error);
+          return { Search: [], Error: error.message };
+        }
+      }
+
+      // Save watchlist to localStorage
+      function persistWatchlist() {
+        localStorage.setItem('cineglow_watchlist', JSON.stringify(watchlist));
+      }
+
+      function isInWatchlist(movieId) {
+        return watchlist.some(m => m.imdbID === movieId);
+      }
+
+      function toggleWatchlist(movie) {
+        const exists = watchlist.findIndex(m => m.imdbID === movie.imdbID);
+        if (exists > -1) {
+          watchlist.splice(exists, 1);
+        } else {
+          watchlist.push({
+            imdbID: movie.imdbID,
+            Title: movie.Title,
+            Poster: movie.Poster,
+            Year: movie.Year,
+            imdbRating: movie.imdbRating
+          });
+        }
+        persistWatchlist();
+        renderCurrentGrid();
+        updateHeroWatchlistButton();
+      }
+
+      // Update hero watchlist button state
+      function updateHeroWatchlistButton() {
+        const btn = document.getElementById('addWatchlistHeroBtn');
+        if (!btn || trendingMovies.length === 0) return;
+        const currentMovie = trendingMovies[currentHeroIndex];
+        if (currentMovie && isInWatchlist(currentMovie.imdbID)) {
+          btn.innerHTML = '❤️ Remove from Watchlist';
+        } else {
+          btn.innerHTML = '📋 Add to Watchlist';
+        }
+      }
+
+      // SVG placeholder for missing posters
+      const NO_POSTER_SVG = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22450%22%3E%3Crect fill=%22%231a1a1a%22 width=%22300%22 height=%22450%22/%3E%3Ctext fill=%22%23666666%22 x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 font-family=%22Arial%22 font-size=%2218%22%3E🎬 No Poster%3C/text%3E%3C/svg%3E';
+
+      // Create movie card HTML
+      function createMovieCard(movie) {
+        const securePoster = getSecurePoster(movie.Poster);
+        const poster = securePoster || NO_POSTER_SVG;
+        const year = movie.Year || '';
+        const rating = movie.imdbRating || 'N/A';
+        const inWatchlist = isInWatchlist(movie.imdbID);
+        
+        return `
+          <div class="relative group cursor-pointer transform transition-all duration-300 hover:scale-105 hover:z-10" data-movie-id="${movie.imdbID}">
+            <div class="relative overflow-hidden rounded-2xl bg-[#111] shadow-2xl border border-white/5">
+              <img 
+                src="${poster}" 
+                alt="${movie.Title}" 
+                class="w-full h-auto object-cover aspect-[2/3] group-hover:opacity-90 transition" 
+                loading="lazy" 
+                onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';"
+              >
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all flex flex-col justify-end p-3">
+                <span class="text-white font-bebas text-xl tracking-wider line-clamp-2">${movie.Title}</span>
+                <div class="flex justify-between items-center mt-1">
+                  <span class="bg-red-600/80 px-2 py-0.5 rounded text-xs">⭐ ${rating}</span>
+                  <span class="text-gray-300 text-xs">${year}</span>
+                </div>
+                <button class="watchlist-card-btn mt-2 text-lg self-end hover:scale-110 transition" data-movie-id="${movie.imdbID}">${inWatchlist ? '❤️' : '🤍'}</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Render grid with movies (filter out movies without posters unless in watchlist)
+      async function renderGrid(movies) {
+        currentGridMovies = movies || [];
+        if (!movies || movies.length === 0) {
+          movieGrid.innerHTML = '<p class="text-gray-400 col-span-full text-center py-10">No movies found</p>';
+          return;
+        }
+        
+        // Filter: Only show movies with valid posters, unless viewing watchlist
+        let displayMovies = movies;
+        if (currentSection !== 'watchlist') {
+          displayMovies = movies.filter(m => {
+            const poster = getSecurePoster(m.Poster);
+            return poster && poster !== 'N/A';
+          });
+        }
+        
+        if (displayMovies.length === 0) {
+          movieGrid.innerHTML = '<p class="text-gray-400 col-span-full text-center py-10">No movies with posters found</p>';
+          return;
+        }
+        
+        movieGrid.innerHTML = displayMovies.map(m => createMovieCard(m)).join('');
+        attachCardEvents();
+      }
+
+      // Handle current section rendering
+      function renderCurrentGrid() {
+        if (currentSection === 'watchlist') {
+          renderGrid(watchlist);
+        } else if (currentSection === 'popular') {
+          loadPopularMovies();
+        } else if (currentSection === 'toprated') {
+          loadTopRatedMovies();
+        } else if (currentSection === 'search') {
+          // Keep current search results
+          renderGrid(currentGridMovies);
+        }
+      }
+
+      // Load popular movies
+      async function loadPopularMovies() {
+        showLoading(true);
+        try {
+          // Popular movies from different genres and years
+          const popularIds = [
+            'tt4154756', // Avengers: Infinity War
+            'tt0468569', // The Dark Knight
+            'tt1375666', // Inception
+            'tt0133093', // The Matrix
+            'tt0816692', // Interstellar
+            'tt0111161', // The Shawshank Redemption
+            'tt0109830', // Forrest Gump
+            'tt0137523', // Fight Club
+            'tt0120737', // The Lord of the Rings
+            'tt0167260', // The Lord of the Rings: Return of the King
+            'tt0499549', // Avatar
+            'tt1345836', // The Dark Knight Rises
+            'tt0372784', // Batman Begins
+            'tt0993846', // The Wolf of Wall Street
+            'tt2267998', // Gone Girl
+          ];
+          
+          const detailedMovies = await Promise.all(
+            popularIds.map(async (id) => {
+              const detail = await fetchFromOMDB(`i=${id}`);
+              return detail;
+            })
+          );
+          
+          const validMovies = detailedMovies.filter(m => {
+            const poster = getSecurePoster(m.Poster);
+            return m.imdbID && poster && poster !== 'N/A';
+          });
+          
+          renderGrid(validMovies);
+        } catch (e) {
+          movieGrid.innerHTML = '<p class="text-red-400">Failed to load popular movies.</p>';
+        }
+        showLoading(false);
+      }
+
+      // Load top rated movies
+      async function loadTopRatedMovies() {
+        showLoading(true);
+        try {
+          // IMDb's top rated movies
+          const topRatedIds = [
+            'tt0111161', // The Shawshank Redemption (9.3)
+            'tt0068646', // The Godfather (9.2)
+            'tt0071562', // The Godfather Part II (9.0)
+            'tt0468569', // The Dark Knight (9.0)
+            'tt0050083', // 12 Angry Men (9.0)
+            'tt0108052', // Schindler's List (9.0)
+            'tt0167260', // The Lord of the Rings: Return of the King (9.0)
+            'tt0110912', // Pulp Fiction (8.9)
+            'tt0060196', // The Good, the Bad and the Ugly (8.8)
+            'tt0137523', // Fight Club (8.8)
+            'tt0109830', // Forrest Gump (8.8)
+            'tt1375666', // Inception (8.8)
+            'tt0816692', // Interstellar (8.7)
+            'tt0133093', // The Matrix (8.7)
+            'tt0080684', // Star Wars: Episode V - The Empire Strikes Back (8.7)
+          ];
+          
+          const detailedMovies = await Promise.all(
+            topRatedIds.map(async (id) => {
+              const detail = await fetchFromOMDB(`i=${id}`);
+              return detail;
+            })
+          );
+          
+          const validMovies = detailedMovies
+            .filter(m => m.imdbID && m.imdbRating && m.imdbRating !== 'N/A')
+            .sort((a, b) => parseFloat(b.imdbRating) - parseFloat(a.imdbRating));
+          
+          renderGrid(validMovies);
+        } catch (e) {
+          movieGrid.innerHTML = '<p class="text-red-400">Failed to load top rated movies.</p>';
+        }
+        showLoading(false);
+      }
+
+      // Toggle loading state
+      function showLoading(show) {
+        if (show) {
+          loadingSkeleton.classList.remove('hidden');
+          movieGrid.classList.add('hidden');
+        } else {
+          loadingSkeleton.classList.add('hidden');
+          movieGrid.classList.remove('hidden');
+        }
+      }
+
+      // Search functionality
+      async function handleSearch(query) {
+        if (!query.trim()) return;
+        addToSearchHistory(query);
+        showLoading(true);
+        currentSection = 'search';
+        try {
+          const data = await fetchFromOMDB(`s=${encodeURIComponent(query)}`);
+          if (data.Search) {
+            const detailedMovies = await Promise.all(
+              data.Search.slice(0, 20).map(async (movie) => {
+                const detail = await fetchFromOMDB(`i=${movie.imdbID}`);
+                return detail;
+              })
+            );
+            renderGrid(detailedMovies.filter(m => m.imdbID));
+          } else {
+            renderGrid([]);
+          }
+        } catch (e) {
+          movieGrid.innerHTML = '<p class="text-red-400">Search failed. Please try again.</p>';
+        }
+        showLoading(false);
+      }
+
+      function addToSearchHistory(term) {
+        if (!searchHistory.includes(term)) {
+          searchHistory.unshift(term);
+          if (searchHistory.length > 8) searchHistory.pop();
+          localStorage.setItem('cineglow_search', JSON.stringify(searchHistory));
+        }
+      }
+
+      // Search input events
+      searchInput.addEventListener('input', async (e) => {
+        const val = e.target.value.trim();
+        if (val.length < 2) {
+          searchSuggestions.classList.add('hidden');
+          return;
+        }
+        try {
+          const data = await fetchFromOMDB(`s=${encodeURIComponent(val)}`);
+          const suggestions = (data.Search || []).slice(0, 6);
+          if (suggestions.length > 0) {
+            searchSuggestions.innerHTML = suggestions.map(m => {
+              const suggestionPoster = getSecurePoster(m.Poster);
+              const posterSrc = suggestionPoster || NO_POSTER_SVG;
+              return `
+                <div class="p-3 hover:bg-white/10 rounded-xl cursor-pointer flex gap-3 items-center suggestion-item" data-id="${m.imdbID}">
+                  <img src="${posterSrc}" class="w-10 h-14 rounded object-cover" onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';">
+                  <span>${m.Title} (${m.Year})</span>
+                </div>
+              `;
+            }).join('');
+            searchSuggestions.classList.remove('hidden');
+          } else {
+            searchSuggestions.classList.add('hidden');
+          }
+        } catch (error) {
+          searchSuggestions.classList.add('hidden');
+        }
+      });
+
+      // Close suggestions on outside click
+      document.addEventListener('click', (e) => {
+        if (!searchSuggestions.contains(e.target) && e.target !== searchInput) {
+          searchSuggestions.classList.add('hidden');
+        }
+      });
+
+      // Search suggestion click
+      searchSuggestions.addEventListener('click', (e) => {
+        const suggestionItem = e.target.closest('.suggestion-item');
+        if (suggestionItem) {
+          const id = suggestionItem.dataset.id;
+          openMovieDetails(id);
+          searchSuggestions.classList.add('hidden');
+          searchInput.value = '';
+        }
+      });
+
+      // Search button
+      document.getElementById('searchButton').addEventListener('click', () => {
+        handleSearch(searchInput.value);
+        searchSuggestions.classList.add('hidden');
+      });
+
+      // Search on Enter key
+      searchInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+          handleSearch(searchInput.value);
+          searchSuggestions.classList.add('hidden');
+        }
+      });
+
+      // Open movie details modal
+      async function openMovieDetails(movieId) {
+        try {
+          const movie = await fetchFromOMDB(`i=${movieId}&plot=full`);
+          if (!movie.imdbID) {
+            alert('Movie not found');
+            return;
+          }
+
+          const detailPoster = getSecurePoster(movie.Poster);
+          const posterSrc = detailPoster || NO_POSTER_SVG;
+
+          modalContent.innerHTML = `
+            <div class="flex flex-col md:flex-row gap-6">
+              <img 
+                src="${posterSrc}"
+                class="w-full md:w-72 rounded-2xl object-cover"
+                onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';"
+              >
+              <div class="flex-1">
+                <h2 class="font-bebas text-5xl mb-4">${movie.Title}</h2>
+                <div class="flex flex-wrap gap-3 mb-4">
+                  <span class="bg-red-600 px-3 py-1 rounded-full text-sm">⭐ ${movie.imdbRating || 'N/A'}</span>
+                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">📅 ${movie.Year || 'N/A'}</span>
+                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">🎬 ${movie.Genre || 'N/A'}</span>
+                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">⏱️ ${movie.Runtime || 'N/A'}</span>
+                </div>
+                <p class="text-gray-300 leading-relaxed mb-4">${movie.Plot || 'No plot available'}</p>
+                ${movie.Director !== 'N/A' ? `<p class="text-gray-400 mb-2"><strong>Director:</strong> ${movie.Director}</p>` : ''}
+                ${movie.Actors !== 'N/A' ? `<p class="text-gray-400 mb-4"><strong>Cast:</strong> ${movie.Actors}</p>` : ''}
+                <div class="flex gap-3 flex-wrap">
+                  <button class="glass-card px-4 py-2 rounded-full hover:bg-white/10 transition watchlist-detail-btn" data-movie='${JSON.stringify(movie).replace(/'/g, "&#39;")}'>
+                    ${isInWatchlist(movie.imdbID) ? '❤️ Remove from Watchlist' : '🤍 Add to Watchlist'}
+                  </button>
+                  <button class="glass-card px-4 py-2 rounded-full hover:bg-white/10 transition open-trailer-btn" data-video="${movie.Title} trailer">
+                    ▶ Watch Trailer
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          movieModal.classList.remove('hidden');
+          document.body.style.overflow = 'hidden';
+        } catch (e) {
+          alert('Could not load movie details.');
+          console.error(e);
+        }
+      }
+
+      // Close modal function
+      function closeModal() {
+        movieModal.classList.add('hidden');
+        document.body.style.overflow = '';
+      }
+
+      // Modal close button
+      document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+      
+      // Close modal on outside click
+      movieModal.addEventListener('click', (e) => {
+        if (e.target === movieModal) closeModal();
+      });
+
+      // Close modal on Escape key
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeModal();
+          trailerModal.classList.add('hidden');
+          youtubeFrame.src = '';
+        }
+      });
+
+      // Trailer functionality
+      function openTrailer(query) {
+        const searchQuery = encodeURIComponent(query + ' official trailer');
+        youtubeFrame.src = `https://www.youtube.com/embed?listType=search&list=${searchQuery}`;
+        trailerModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      }
+
+      // Close trailer modal
+      document.getElementById('closeTrailerBtn').addEventListener('click', () => {
+        trailerModal.classList.add('hidden');
+        youtubeFrame.src = '';
+        document.body.style.overflow = '';
+      });
+
+      trailerModal.addEventListener('click', (e) => {
+        if (e.target === trailerModal) {
+          trailerModal.classList.add('hidden');
+          youtubeFrame.src = '';
+          document.body.style.overflow = '';
+        }
+      });
+
+      // Global click handler for dynamic buttons
+      document.addEventListener('click', (e) => {
+        if (e.target.classList.contains('watchlist-detail-btn')) {
+          const movieData = JSON.parse(e.target.dataset.movie.replace(/&#39;/g, "'"));
+          toggleWatchlist(movieData);
+          openMovieDetails(movieData.imdbID);
+        }
+        
+        if (e.target.classList.contains('open-trailer-btn')) {
+          const query = e.target.dataset.video;
+          openTrailer(query);
+        }
+      });
+
+      // Attach events to movie cards
+      function attachCardEvents() {
+        document.querySelectorAll('[data-movie-id]').forEach(el => {
+          el.addEventListener('click', (e) => {
+            if (e.target.closest('button')) return;
+            openMovieDetails(el.dataset.movieId);
+          });
+        });
+        
+        document.querySelectorAll('.watchlist-card-btn').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const movieId = btn.dataset.movieId;
+            const movie = findMovieById(movieId);
+            if (movie) toggleWatchlist(movie);
+          });
+        });
+      }
+
+      // Find movie by ID
+      function findMovieById(id) {
+        let movie = currentGridMovies.find(m => m.imdbID === id);
+        if (movie) return movie;
+        
+        movie = watchlist.find(m => m.imdbID === id);
+        if (movie) return movie;
+        
+        movie = trendingMovies.find(m => m.imdbID === id);
+        return movie || null;
+      }
+
+      // Hero section with trending movies
+      async function loadTrendingMovies() {
+        try {
+          // Mix of popular recent and classic movies for hero
+          const trendingIds = [
+            // Recent Blockbusters
+            'tt4154756', // Avengers: Infinity War (2018)
+            'tt4154796', // Avengers: Endgame (2019)
+            'tt10872600', // Spider-Man: No Way Home (2021)
+            'tt9419884', // Doctor Strange in the Multiverse of Madness (2022)
+            'tt1630029', // Avatar: The Way of Water (2022)
+            'tt1877830', // The Batman (2022)
+            'tt1745960', // Top Gun: Maverick (2022)
+            'tt6710474', // Everything Everywhere All at Once (2022)
+            
+            // DC Universe
+            'tt0468569', // The Dark Knight (2008)
+            'tt1345836', // The Dark Knight Rises (2012)
+            'tt0372784', // Batman Begins (2005)
+            'tt0770828', // Man of Steel (2013)
+            'tt0974015', // Justice League (2017)
+            
+            // Marvel Universe
+            'tt0371746', // Iron Man (2008)
+            'tt0800080', // The Incredible Hulk (2008)
+            'tt0800369', // Thor (2011)
+            'tt0458339', // Captain America: The First Avenger (2011)
+            'tt0848228', // The Avengers (2012)
+            'tt3501632', // Thor: Ragnarok (2017)
+            'tt1825683', // Black Panther (2018)
+            
+            // Sci-Fi Classics & Modern
+            'tt1375666', // Inception (2010)
+            'tt0816692', // Interstellar (2014)
+            'tt0133093', // The Matrix (1999)
+            'tt0499549', // Avatar (2009)
+            'tt1631867', // Edge of Tomorrow (2014)
+            'tt1454468', // Gravity (2013)
+            'tt0470752', // Ex Machina (2014)
+            'tt2543164', // Arrival (2016)
+            'tt1856101', // Blade Runner 2049 (2017)
+            'tt0114369', // Se7en (1995)
+            
+            // Action/Adventure
+            'tt2911666', // John Wick (2014)
+            'tt4425200', // John Wick: Chapter 2 (2017)
+            'tt6146586', // John Wick: Chapter 3 - Parabellum (2019)
+            'tt1201607', // Harry Potter and the Deathly Hallows: Part 2 (2011)
+            'tt0120737', // The Lord of the Rings: The Fellowship of the Ring (2001)
+            'tt0167261', // The Lord of the Rings: The Two Towers (2002)
+            'tt0167260', // The Lord of the Rings: The Return of the King (2003)
+            'tt2380307', // Coco (2017)
+            'tt2096673', // Inside Out (2015)
+            
+            // Thriller/Drama
+            'tt0111161', // The Shawshank Redemption (1994)
+            'tt0109830', // Forrest Gump (1994)
+            'tt0137523', // Fight Club (1999)
+            'tt0068646', // The Godfather (1972)
+            'tt0108052', // Schindler's List (1993)
+            'tt0110912', // Pulp Fiction (1994)
+            'tt0993846', // The Wolf of Wall Street (2013)
+            'tt2267998', // Gone Girl (2014)
+            'tt0482571', // The Prestige (2006)
+            'tt0209144', // Memento (2000)
+            
+            // Horror/Thriller
+            'tt7784604', // Hereditary (2018)
+            'tt5052448', // Get Out (2017)
+            'tt1396484', // It (2017)
+            'tt0081505', // The Shining (1980)
+            
+            // Animated
+            'tt0435761', // Toy Story 3 (2010)
+            'tt1049413', // Up (2009)
+            'tt0317705', // The Incredibles (2004)
+            'tt2294629', // Frozen (2013)
+            'tt3521164', // Moana (2016)
+            'tt2948356', // Zootopia (2016)
+          ];
+          
+          // Shuffle array to get random selection each time
+          const shuffled = trendingIds.sort(() => 0.5 - Math.random());
+          
+          // Take first 8-10 for hero section
+          const selectedIds = shuffled.slice(0, 8);
+          
+          const detailedMovies = await Promise.all(
+            selectedIds.map(async (id) => {
+              try {
+                const detail = await fetchFromOMDB(`i=${id}&plot=short`);
+                return detail;
+              } catch (error) {
+                console.error(`Failed to fetch movie ${id}:`, error);
+                return null;
+              }
+            })
+          );
+          
+          // Only keep movies with valid posters
+          trendingMovies = detailedMovies.filter(m => {
+            if (!m || !m.imdbID) return false;
+            const poster = getSecurePoster(m.Poster);
+            return poster && poster !== 'N/A';
+          });
+          
+          if (trendingMovies.length > 0) {
+            updateHeroSection();
+            renderTrendingCarousel();
+            startHeroRotation();
+          }
+        } catch (error) {
+          console.error('Failed to load trending:', error);
+        }
+      }
+
+      function updateHeroSection() {
+        if (trendingMovies.length === 0) return;
+        const movie = trendingMovies[currentHeroIndex];
+        
+        heroBackdrop.style.opacity = '0';
+        heroTitle.style.opacity = '0';
+        heroGenres.style.opacity = '0';
+        heroOverview.style.opacity = '0';
+        
+        setTimeout(() => {
+          const heroPoster = getSecurePoster(movie.Poster);
+          heroBackdrop.style.backgroundImage = heroPoster ? `url(${heroPoster})` : 'none';
+          heroTitle.textContent = movie.Title;
+          heroGenres.textContent = movie.Genre || 'Action, Adventure';
+          heroOverview.textContent = movie.Plot || 'An exciting movie experience awaits...';
+          
+          heroBackdrop.style.opacity = '1';
+          heroTitle.style.opacity = '1';
+          heroGenres.style.opacity = '1';
+          heroOverview.style.opacity = '1';
+          
+          updateHeroWatchlistButton();
+        }, 300);
+      }
+
+      function renderTrendingCarousel() {
+        trendingCarousel.innerHTML = trendingMovies.map((movie) => {
+          const carouselPoster = getSecurePoster(movie.Poster) || NO_POSTER_SVG;
+          return `
+            <div class="snap-center shrink-0 w-36 md:w-44 cursor-pointer transform hover:scale-105 transition" data-movie-id="${movie.imdbID}">
+              <div class="relative rounded-2xl overflow-hidden shadow-xl border border-white/5">
+                <img src="${carouselPoster}" alt="${movie.Title}" class="w-full h-48 md:h-56 object-cover" loading="lazy" onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';">
+                <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black p-2">
+                  <p class="text-xs md:text-sm font-bold truncate">${movie.Title}</p>
+                  <span class="text-xs text-yellow-400">⭐ ${movie.imdbRating || 'N/A'}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        
+        trendingCarousel.querySelectorAll('[data-movie-id]').forEach(el => {
+          el.addEventListener('click', () => openMovieDetails(el.dataset.movieId));
+        });
+      }
+
+      function startHeroRotation() {
+        if (heroInterval) clearInterval(heroInterval);
+        if (trendingMovies.length <= 1) return;
+        heroInterval = setInterval(() => {
+          currentHeroIndex = (currentHeroIndex + 1) % trendingMovies.length;
+          updateHeroSection();
+        }, 5000);
+      }
+
+      // Hero buttons
+      document.getElementById('watchTrailerHeroBtn').addEventListener('click', () => {
+        if (trendingMovies[currentHeroIndex]) {
+          openTrailer(trendingMovies[currentHeroIndex].Title + ' trailer');
+        }
+      });
+
+      document.getElementById('addWatchlistHeroBtn').addEventListener('click', () => {
+        if (trendingMovies[currentHeroIndex]) {
+          toggleWatchlist(trendingMovies[currentHeroIndex]);
+        }
+      });
+
+      // Tab switching
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.remove('text-[#e50914]', 'border-b-2', 'border-[#e50914]');
+            b.classList.add('text-gray-400');
+          });
+          btn.classList.add('text-[#e50914]', 'border-b-2', 'border-[#e50914]');
+          btn.classList.remove('text-gray-400');
+          
+          currentSection = btn.dataset.section;
+          renderCurrentGrid();
+        });
+      });
+
+      // Mobile navigation
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.mobile-nav-btn').forEach(b => {
+            b.classList.remove('nav-active', 'text-[#e50914]');
+            b.classList.add('text-gray-400');
+          });
+          btn.classList.add('nav-active', 'text-[#e50914]');
+          btn.classList.remove('text-gray-400');
+          
+          const target = btn.dataset.target;
+          if (target === 'home') {
+            currentSection = 'popular';
+            renderCurrentGrid();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (target === 'search') {
+            searchInput.focus();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (target === 'trending') {
+            document.getElementById('trendingCarousel').scrollIntoView({ behavior: 'smooth' });
+          } else if (target === 'watchlist') {
+            currentSection = 'watchlist';
+            renderCurrentGrid();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+        });
+      });
+
+      // Initialize skeleton loading
+      loadingSkeleton.innerHTML = Array(10).fill(0).map(() => 
+        `<div class="shimmer rounded-2xl h-64 w-full"></div>`
+      ).join('');
+
+      // Initial load
+      async function initialize() {
+        showLoading(true);
+        await loadTrendingMovies();
+        await loadPopularMovies();
+        showLoading(false);
+      }
+
+      // Start the app
+      initialize();
+
+      // Pause hero rotation when tab is not visible
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          clearInterval(heroInterval);
+        } else {
+          startHeroRotation();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
