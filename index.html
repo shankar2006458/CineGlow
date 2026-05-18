@@ -144,7 +144,7 @@
     </section>
 
     <!-- Popular / Top Rated / Watchlist tabs -->
-    <div class="flex gap-6 mb-6 border-b border-white/10 pb-3 overflow-x-auto">
+    <div id="tabsSection" class="flex gap-6 mb-6 border-b border-white/10 pb-3 overflow-x-auto">
       <button class="tab-btn text-sm md:text-base font-semibold text-[#e50914] border-b-2 border-[#e50914] pb-2" data-section="popular">🍿 Popular</button>
       <button class="tab-btn text-sm md:text-base font-semibold text-gray-400 hover:text-white pb-2" data-section="toprated">⭐ Top Rated</button>
       <button class="tab-btn text-sm md:text-base font-semibold text-gray-400 hover:text-white pb-2" data-section="watchlist">📋 My Watchlist</button>
@@ -193,6 +193,21 @@
     </button>
   </nav>
 
+  <!-- Footer -->
+  <footer class="mt-20 border-t border-white/10 bg-black/30 backdrop-blur-xl py-8 text-center">
+    <h3 class="font-bebas text-2xl tracking-widest text-white">
+      CineGlow
+    </h3>
+
+    <p class="text-gray-500 text-sm mt-2">
+      Crafted for movie lovers.
+    </p>
+
+    <p class="text-gray-600 text-xs mt-2">
+      Developed by ~ Shankar Prasad Pyke
+    </p>
+  </footer>
+
   <script>
     (function() {
       // OMDb API Config
@@ -222,6 +237,7 @@
       const modalContent = document.getElementById('modalContent');
       const trailerModal = document.getElementById('trailerModal');
       const youtubeFrame = document.getElementById('youtubeFrame');
+      const tabsSection = document.getElementById('tabsSection');
 
       // Helper: Convert HTTP to HTTPS for posters (fixes mixed content blocking)
       function getSecurePoster(url) {
@@ -276,7 +292,14 @@
           });
         }
         persistWatchlist();
-        renderCurrentGrid();
+        
+        // Only re-render if we're viewing the watchlist tab
+        updateWatchlistIcons();
+
+        if (currentSection === 'watchlist') {
+          renderCurrentGrid();
+        }
+        
         updateHeroWatchlistButton();
       }
 
@@ -313,13 +336,22 @@
                 loading="lazy" 
                 onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';"
               >
-              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-all flex flex-col justify-end p-3">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all flex flex-col justify-end p-3 pointer-events-none">
                 <span class="text-white font-bebas text-xl tracking-wider line-clamp-2">${movie.Title}</span>
-                <div class="flex justify-between items-center mt-1">
+                <div class="flex justify-between items-center mt-2">
                   <span class="bg-red-600/80 px-2 py-0.5 rounded text-xs">⭐ ${rating}</span>
-                  <span class="text-gray-300 text-xs">${year}</span>
+
+                  <div class="flex items-center gap-2">
+                    <span class="text-gray-300 text-sm font-medium">${year}</span>
+
+    <button 
+      class="watchlist-card-btn text-lg hover:scale-110 transition pointer-events-auto" 
+                          data-movie-id="${movie.imdbID}"
+                    >
+                      ${inWatchlist ? '❤️' : '🤍'}
+                    </button>
+                  </div>
                 </div>
-                <button class="watchlist-card-btn mt-2 text-lg self-end hover:scale-110 transition" data-movie-id="${movie.imdbID}">${inWatchlist ? '❤️' : '🤍'}</button>
               </div>
             </div>
           </div>
@@ -528,6 +560,20 @@
         if (!searchSuggestions.contains(e.target) && e.target !== searchInput) {
           searchSuggestions.classList.add('hidden');
         }
+
+        const favBtn = e.target.closest('.watchlist-card-btn');
+
+        if (favBtn) {
+          e.preventDefault();
+          e.stopPropagation();
+
+          const movieId = favBtn.dataset.movieId;
+          const movie = findMovieById(movieId);
+
+          if (movie) {
+            toggleWatchlist(movie);
+          }
+        }
       });
 
       // Search suggestion click
@@ -545,6 +591,9 @@
       document.getElementById('searchButton').addEventListener('click', () => {
         handleSearch(searchInput.value);
         searchSuggestions.classList.add('hidden');
+
+        // Clear input after search
+        searchInput.value = '';
       });
 
       // Search on Enter key
@@ -552,11 +601,19 @@
         if (e.key === 'Enter') {
           handleSearch(searchInput.value);
           searchSuggestions.classList.add('hidden');
+
+          // Clear input
+          searchInput.value = '';
         }
       });
 
       // Open movie details modal
       async function openMovieDetails(movieId) {
+        // Don't open if already open
+        if (!movieModal.classList.contains('hidden')) {
+          return;
+        }
+
         try {
           const movie = await fetchFromOMDB(`i=${movieId}&plot=full`);
           if (!movie.imdbID) {
@@ -609,6 +666,10 @@
       function closeModal() {
         movieModal.classList.add('hidden');
         document.body.style.overflow = '';
+        // Reset any opening flags on trending cards
+        document.querySelectorAll('.trending-movie-card').forEach(el => {
+          el.dataset.opening = 'false';
+        });
       }
 
       // Modal close button
@@ -654,9 +715,18 @@
       // Global click handler for dynamic buttons
       document.addEventListener('click', (e) => {
         if (e.target.classList.contains('watchlist-detail-btn')) {
-          const movieData = JSON.parse(e.target.dataset.movie.replace(/&#39;/g, "'"));
+          e.stopPropagation();
+
+          const movieData = JSON.parse(
+            e.target.dataset.movie.replace(/&#39;/g, "'")
+          );
+
           toggleWatchlist(movieData);
-          openMovieDetails(movieData.imdbID);
+
+          // Instantly update button text
+          e.target.textContent = isInWatchlist(movieData.imdbID)
+            ? '❤️ Remove from Watchlist'
+            : '🤍 Add to Watchlist';
         }
         
         if (e.target.classList.contains('open-trailer-btn')) {
@@ -668,18 +738,21 @@
       // Attach events to movie cards
       function attachCardEvents() {
         document.querySelectorAll('[data-movie-id]').forEach(el => {
+
+          // Prevent duplicate listeners
+          if (el.dataset.listenerAttached === 'true') return;
+
+          el.dataset.listenerAttached = 'true';
+
           el.addEventListener('click', (e) => {
+
+            // Ignore button clicks
             if (e.target.closest('button')) return;
+
+            // Prevent modal reopen
+            if (!movieModal.classList.contains('hidden')) return;
+
             openMovieDetails(el.dataset.movieId);
-          });
-        });
-        
-        document.querySelectorAll('.watchlist-card-btn').forEach(btn => {
-          btn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const movieId = btn.dataset.movieId;
-            const movie = findMovieById(movieId);
-            if (movie) toggleWatchlist(movie);
           });
         });
       }
@@ -694,6 +767,25 @@
         
         movie = trendingMovies.find(m => m.imdbID === id);
         return movie || null;
+      }
+
+      function updateWatchlistIcons() {
+        // Update all watchlist heart buttons in the grid
+        document.querySelectorAll('.watchlist-card-btn').forEach(btn => {
+          const movieId = btn.dataset.movieId;
+          btn.textContent = isInWatchlist(movieId) ? '❤️' : '🤍';
+        });
+        
+        // Update watchlist button in detail modal if open
+        const detailBtn = document.querySelector('.watchlist-detail-btn');
+        if (detailBtn) {
+          try {
+            const movieData = JSON.parse(detailBtn.dataset.movie.replace(/&#39;/g, "'"));
+            detailBtn.textContent = isInWatchlist(movieData.imdbID) ? '❤️ Remove from Watchlist' : '🤍 Add to Watchlist';
+          } catch(e) {
+            // Ignore parse errors if modal isn't properly loaded
+          }
+        }
       }
 
       // Hero section with trending movies
@@ -841,7 +933,7 @@
         trendingCarousel.innerHTML = trendingMovies.map((movie) => {
           const carouselPoster = getSecurePoster(movie.Poster) || NO_POSTER_SVG;
           return `
-            <div class="snap-center shrink-0 w-36 md:w-44 cursor-pointer transform hover:scale-105 transition" data-movie-id="${movie.imdbID}">
+            <div class="snap-center shrink-0 w-36 md:w-44 cursor-pointer transform hover:scale-105 transition trending-movie-card" data-movie-id="${movie.imdbID}">
               <div class="relative rounded-2xl overflow-hidden shadow-xl border border-white/5">
                 <img src="${carouselPoster}" alt="${movie.Title}" class="w-full h-48 md:h-56 object-cover" loading="lazy" onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';">
                 <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black p-2">
@@ -853,15 +945,16 @@
           `;
         }).join('');
         
-        trendingCarousel.querySelectorAll('[data-movie-id]').forEach(el => {
-          el.addEventListener('click', () => openMovieDetails(el.dataset.movieId));
-        });
       }
 
       function startHeroRotation() {
         if (heroInterval) clearInterval(heroInterval);
         if (trendingMovies.length <= 1) return;
         heroInterval = setInterval(() => {
+          // Don't rotate if modal or trailer is open
+          if (!movieModal.classList.contains('hidden') || !trailerModal.classList.contains('hidden')) {
+            return;
+          }
           currentHeroIndex = (currentHeroIndex + 1) % trendingMovies.length;
           updateHeroSection();
         }, 5000);
@@ -907,18 +1000,74 @@
           
           const target = btn.dataset.target;
           if (target === 'home') {
+
             currentSection = 'popular';
+
+            // Reset top tabs
+            document.querySelectorAll('.tab-btn').forEach(b => {
+              b.classList.remove(
+                'text-[#e50914]',
+                'border-b-2',
+                'border-[#e50914]'
+              );
+
+              b.classList.add('text-gray-400');
+            });
+
+            // Activate Popular tab
+            const popularTab = document.querySelector(
+              '[data-section="popular"]'
+            );
+
+            if (popularTab) {
+              popularTab.classList.add(
+                'text-[#e50914]',
+                'border-b-2',
+                'border-[#e50914]'
+              );
+
+              popularTab.classList.remove('text-gray-400');
+            }
+
             renderCurrentGrid();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            tabsSection.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start'
+            });
           } else if (target === 'search') {
             searchInput.focus();
             window.scrollTo({ top: 0, behavior: 'smooth' });
           } else if (target === 'trending') {
             document.getElementById('trendingCarousel').scrollIntoView({ behavior: 'smooth' });
           } else if (target === 'watchlist') {
+
             currentSection = 'watchlist';
+
+            // Update top tabs active state
+            document.querySelectorAll('.tab-btn').forEach(b => {
+              b.classList.remove('text-[#e50914]', 'border-b-2', 'border-[#e50914]');
+              b.classList.add('text-gray-400');
+            });
+
+            const watchlistTab = document.querySelector('[data-section="watchlist"]');
+
+            if (watchlistTab) {
+              watchlistTab.classList.add(
+                'text-[#e50914]',
+                'border-b-2',
+                'border-[#e50914]'
+              );
+
+              watchlistTab.classList.remove('text-gray-400');
+            }
+
             renderCurrentGrid();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            tabsSection.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start'
+            });
           }
         });
       });
