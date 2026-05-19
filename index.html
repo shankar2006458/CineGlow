@@ -98,6 +98,24 @@
   font-size: 14px;
   text-align: center;
 }
+
+#movieModal {
+  transition: opacity 0.18s ease;
+}
+
+#movieModal .glass-card {
+  will-change: transform, opacity;
+  transform-origin: center;
+  backface-visibility: hidden;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+#heroBackdrop {
+  transform: scale(1.02);
+}
   </style>
 </head>
 <body class="bg-[#070707] text-white pb-24 md:pb-10 relative">
@@ -192,14 +210,6 @@
     </div>
   </div>
 
-  <!-- Trailer Modal -->
-  <div id="trailerModal" class="fixed inset-0 z-[60] bg-black/95 backdrop-blur-lg hidden flex items-center justify-center p-4">
-    <div class="relative w-full max-w-4xl aspect-video bg-black rounded-2xl overflow-hidden">
-      <span id="closeTrailerBtn" class="absolute top-3 right-3 text-3xl z-10 cursor-pointer hover:text-red-500">✕</span>
-      <iframe id="youtubeFrame" class="w-full h-full" src="" frameborder="0" allowfullscreen></iframe>
-    </div>
-  </div>
-
   <!-- Mobile bottom navigation -->
   <nav class="fixed bottom-4 left-4 right-4 z-40 glass-card backdrop-blur-2xl rounded-3xl px-6 py-3 flex justify-around items-center md:hidden border border-white/10">
     <button class="mobile-nav-btn flex flex-col items-center text-[#e50914] nav-active" data-target="home">
@@ -258,8 +268,6 @@
       const searchSuggestions = document.getElementById('searchSuggestions');
       const movieModal = document.getElementById('movieModal');
       const modalContent = document.getElementById('modalContent');
-      const trailerModal = document.getElementById('trailerModal');
-      const youtubeFrame = document.getElementById('youtubeFrame');
       const tabsSection = document.getElementById('tabsSection');
 
       // Helper: Convert HTTP to HTTPS for posters (fixes mixed content blocking)
@@ -350,7 +358,7 @@
         const inWatchlist = isInWatchlist(movie.imdbID);
         
         return `
-          <div class="relative group cursor-pointer transform transition-all duration-300 hover:scale-105 hover:z-10" data-movie-id="${movie.imdbID}">
+          <div class="relative group cursor-pointer transform transition-all duration-200 hover:scale-[1.03] active:scale-[0.98] hover:z-10" data-movie-id="${movie.imdbID}">
             <div class="relative overflow-hidden rounded-2xl bg-[#111] shadow-2xl border border-white/5">
               <img 
                 src="${poster}" 
@@ -632,15 +640,71 @@
 
       // Open movie details modal
       async function openMovieDetails(movieId) {
-        // Don't open if already open
-        if (!movieModal.classList.contains('hidden')) {
-          return;
-        }
+
+        // Prevent double open
+        if (!movieModal.classList.contains('hidden')) return;
+
+        // OPEN MODAL INSTANTLY
+        movieModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+
+        // Loading UI immediately
+        modalContent.innerHTML = `
+          <div class="animate-pulse flex flex-col md:flex-row gap-6">
+            <div class="w-full md:w-72 h-[420px] rounded-2xl bg-white/10"></div>
+
+            <div class="flex-1 space-y-4">
+              <div class="h-12 w-2/3 rounded bg-white/10"></div>
+
+              <div class="flex gap-3">
+                <div class="h-8 w-20 rounded-full bg-white/10"></div>
+                <div class="h-8 w-20 rounded-full bg-white/10"></div>
+                <div class="h-8 w-20 rounded-full bg-white/10"></div>
+              </div>
+
+              <div class="space-y-3 pt-4">
+                <div class="h-4 rounded bg-white/10"></div>
+                <div class="h-4 rounded bg-white/10"></div>
+                <div class="h-4 w-5/6 rounded bg-white/10"></div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const modalBox = movieModal.querySelector('.glass-card');
+
+        // Initial state
+        movieModal.style.opacity = '0';
+
+        modalBox.style.transform = 'scale(0.92) translateY(18px)';
+        modalBox.style.opacity = '0';
+        modalBox.style.filter = 'blur(6px)';
+
+        requestAnimationFrame(() => {
+
+          movieModal.style.transition = 'opacity 180ms ease';
+          movieModal.style.opacity = '1';
+
+          modalBox.style.transition =
+            'transform 220ms cubic-bezier(0.22,1,0.36,1), opacity 220ms ease, filter 220ms ease';
+
+          modalBox.style.transform = 'scale(1) translateY(0)';
+          modalBox.style.opacity = '1';
+          modalBox.style.filter = 'blur(0px)';
+
+        });
 
         try {
+
+          // FETCH DATA IN BACKGROUND
           const movie = await fetchFromOMDB(`i=${movieId}&plot=full`);
+
           if (!movie.imdbID) {
-            alert('Movie not found');
+            modalContent.innerHTML = `
+              <p class="text-center text-red-400 py-10">
+                Failed to load movie.
+              </p>
+            `;
             return;
           }
 
@@ -648,28 +712,68 @@
           const posterSrc = detailPoster || NO_POSTER_SVG;
 
           modalContent.innerHTML = `
-            <div class="flex flex-col md:flex-row gap-6">
-              <img 
+            <div class="flex flex-col md:flex-row gap-6 fade-in">
+              <img
                 src="${posterSrc}"
                 class="w-full md:w-72 rounded-2xl object-cover"
                 onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';"
               >
+
               <div class="flex-1">
-                <h2 class="font-bebas text-5xl mb-4">${movie.Title}</h2>
+                <h2 class="font-bebas text-5xl mb-4">
+                  ${movie.Title}
+                </h2>
+
                 <div class="flex flex-wrap gap-3 mb-4">
-                  <span class="bg-red-600 px-3 py-1 rounded-full text-sm">⭐ ${movie.imdbRating || 'N/A'}</span>
-                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">📅 ${movie.Year || 'N/A'}</span>
-                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">🎬 ${movie.Genre || 'N/A'}</span>
-                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">⏱️ ${movie.Runtime || 'N/A'}</span>
+                  <span class="bg-red-600 px-3 py-1 rounded-full text-sm">
+                    ⭐ ${movie.imdbRating || 'N/A'}
+                  </span>
+
+                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">
+                    📅 ${movie.Year || 'N/A'}
+                  </span>
+
+                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">
+                    🎬 ${movie.Genre || 'N/A'}
+                  </span>
+
+                  <span class="bg-white/10 px-3 py-1 rounded-full text-sm">
+                    ⏱️ ${movie.Runtime || 'N/A'}
+                  </span>
                 </div>
-                <p class="text-gray-300 leading-relaxed mb-4">${movie.Plot || 'No plot available'}</p>
-                ${movie.Director !== 'N/A' ? `<p class="text-gray-400 mb-2"><strong>Director:</strong> ${movie.Director}</p>` : ''}
-                ${movie.Actors !== 'N/A' ? `<p class="text-gray-400 mb-4"><strong>Cast:</strong> ${movie.Actors}</p>` : ''}
+
+                <p class="text-gray-300 leading-relaxed mb-4">
+                  ${movie.Plot || 'No plot available'}
+                </p>
+
+                ${
+                  movie.Director !== 'N/A'
+                    ? `<p class="text-gray-400 mb-2"><strong>Director:</strong> ${movie.Director}</p>`
+                    : ''
+                }
+
+                ${
+                  movie.Actors !== 'N/A'
+                    ? `<p class="text-gray-400 mb-4"><strong>Cast:</strong> ${movie.Actors}</p>`
+                    : ''
+                }
+
                 <div class="flex gap-3 flex-wrap">
-                  <button class="glass-card px-4 py-2 rounded-full hover:bg-white/10 transition watchlist-detail-btn" data-movie='${JSON.stringify(movie).replace(/'/g, "&#39;")}'>
-                    ${isInWatchlist(movie.imdbID) ? '❤️ Remove from Watchlist' : '🤍 Add to Watchlist'}
+                  <button
+                    class="glass-card px-4 py-2 rounded-full hover:bg-white/10 transition watchlist-detail-btn"
+                    data-movie='${JSON.stringify(movie).replace(/'/g, "&#39;")}'
+                  >
+                    ${
+                      isInWatchlist(movie.imdbID)
+                        ? '❤️ Remove from Watchlist'
+                        : '🤍 Add to Watchlist'
+                    }
                   </button>
-                  <button class="glass-card px-4 py-2 rounded-full hover:bg-white/10 transition open-trailer-btn" data-video="${movie.Title} trailer">
+
+                  <button
+                    class="glass-card px-4 py-2 rounded-full hover:bg-red-600/20 transition open-trailer-btn"
+                    data-video="${movie.Title}"
+                  >
                     ▶ Watch Trailer
                   </button>
                 </div>
@@ -677,22 +781,43 @@
             </div>
           `;
 
-          movieModal.classList.remove('hidden');
-          document.body.style.overflow = 'hidden';
         } catch (e) {
-          alert('Could not load movie details.');
+
+          modalContent.innerHTML = `
+            <p class="text-center text-red-400 py-10">
+              Could not load movie details.
+            </p>
+          `;
+
           console.error(e);
         }
       }
 
       // Close modal function
       function closeModal() {
-        movieModal.classList.add('hidden');
-        document.body.style.overflow = '';
-        // Reset any opening flags on trending cards
-        document.querySelectorAll('.trending-movie-card').forEach(el => {
-          el.dataset.opening = 'false';
-        });
+
+        const modalBox = movieModal.querySelector('.glass-card');
+
+        // Smooth fade out
+        movieModal.style.opacity = '0';
+
+        modalBox.style.transform = 'scale(0.96) translateY(10px)';
+        modalBox.style.opacity = '0';
+
+        setTimeout(() => {
+
+          movieModal.classList.add('hidden');
+
+          // Reset styles
+          movieModal.style.opacity = '1';
+
+          modalBox.style.transition = '';
+          modalBox.style.transform = '';
+          modalBox.style.opacity = '';
+
+          document.body.style.overflow = '';
+
+        }, 180);
       }
 
       // Modal close button
@@ -707,33 +832,24 @@
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           closeModal();
-          trailerModal.classList.add('hidden');
-          youtubeFrame.src = '';
         }
       });
 
       // Trailer functionality
-      function openTrailer(query) {
-        const searchQuery = encodeURIComponent(query + ' official trailer');
-        youtubeFrame.src = `https://www.youtube.com/embed?listType=search&list=${searchQuery}`;
-        trailerModal.classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
+      function openTrailer(movieTitle) {
+
+        const searchQuery = encodeURIComponent(
+          movieTitle + ' official trailer'
+        );
+
+        // Opens first playable result experience
+        const youtubeUrl =
+          `https://www.youtube.com/results?search_query=${searchQuery}`;
+
+        window.open(youtubeUrl, '_blank');
+
       }
 
-      // Close trailer modal
-      document.getElementById('closeTrailerBtn').addEventListener('click', () => {
-        trailerModal.classList.add('hidden');
-        youtubeFrame.src = '';
-        document.body.style.overflow = '';
-      });
-
-      trailerModal.addEventListener('click', (e) => {
-        if (e.target === trailerModal) {
-          trailerModal.classList.add('hidden');
-          youtubeFrame.src = '';
-          document.body.style.overflow = '';
-        }
-      });
 
       // Global click handler for dynamic buttons
       document.addEventListener('click', (e) => {
@@ -956,7 +1072,7 @@
         trendingCarousel.innerHTML = trendingMovies.map((movie) => {
           const carouselPoster = getSecurePoster(movie.Poster) || NO_POSTER_SVG;
           return `
-            <div class="snap-center shrink-0 w-36 md:w-44 cursor-pointer transform hover:scale-105 transition trending-movie-card" data-movie-id="${movie.imdbID}">
+            <div class="snap-center shrink-0 w-36 md:w-44 cursor-pointer transform transition-all duration-200 hover:scale-[1.04] active:scale-[0.97] trending-movie-card" data-movie-id="${movie.imdbID}">
               <div class="relative rounded-2xl overflow-hidden shadow-xl border border-white/5">
                 <img src="${carouselPoster}" alt="${movie.Title}" class="w-full h-48 md:h-56 object-cover" loading="lazy" onerror="this.onerror=null;this.src='${NO_POSTER_SVG}';">
                 <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black p-2">
@@ -974,10 +1090,10 @@
         if (heroInterval) clearInterval(heroInterval);
         if (trendingMovies.length <= 1) return;
         heroInterval = setInterval(() => {
-          // Don't rotate if modal or trailer is open
-          if (!movieModal.classList.contains('hidden') || !trailerModal.classList.contains('hidden')) {
-            return;
-          }
+        // Don't rotate if movie modal is open
+        if (!movieModal.classList.contains('hidden')) {
+          return;
+        }
           currentHeroIndex = (currentHeroIndex + 1) % trendingMovies.length;
           updateHeroSection();
         }, 5000);
@@ -985,9 +1101,15 @@
 
       // Hero buttons
       document.getElementById('watchTrailerHeroBtn').addEventListener('click', () => {
+
         if (trendingMovies[currentHeroIndex]) {
-          openTrailer(trendingMovies[currentHeroIndex].Title + ' trailer');
+
+          openTrailer(
+            trendingMovies[currentHeroIndex].Title
+          );
+
         }
+
       });
 
       document.getElementById('addWatchlistHeroBtn').addEventListener('click', () => {
